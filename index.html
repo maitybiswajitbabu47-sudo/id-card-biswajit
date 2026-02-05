@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>স্টার মাইতি মোবাইল - স্মার্ট এডিটর</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; margin: 0; padding: 0; display: flex; }
+        
+        .sidebar { 
+            width: 260px; background: #2c3e50; height: 100vh; position: fixed; 
+            left: 0; top: 0; padding: 15px; display: flex; flex-direction: column; gap: 10px; 
+            box-shadow: 4px 0 15px rgba(0,0,0,0.3); z-index: 100; overflow-y: auto;
+        }
+        .shop-name { color: #f1c40f; font-size: 20px; text-align: center; margin-bottom: 20px; font-weight: bold; border-bottom: 2px solid #f1c40f; padding-bottom: 10px; }
+        
+        .sidebar button { padding: 12px; cursor: pointer; border: none; border-radius: 8px; font-weight: bold; color: #1a252f; font-size: 13px; width: 100%; transition: 0.3s; margin-bottom: 5px; }
+        .btn-adhar-full { background: #e8daef; color: #6c3483; }
+        .btn-adhar-pan { background: #d6eaf8; color: #1b4f72; }
+        .btn-passport { background: #d1f2eb; color: #0e6251; }
+        .btn-pdf-jpg { background: #fef9e7; color: #7d6608; }
+        .btn-jpg-pdf { background: #d5f5e3; color: #186a3b; }
+        .btn-resize-kb { background: #fadbd8; color: #7b241c; }
+        .btn-print { background: #27ae60; color: white !important; margin-top: 20px; text-align: center !important; }
+
+        .main-content { margin-left: 280px; padding: 20px; display: flex; justify-content: center; width: calc(100% - 280px); }
+        .print-grid { width: 210mm; min-height: 297mm; background: white; padding: 5mm; box-sizing: border-box; box-shadow: 0 0 20px rgba(0,0,0,0.15); }
+        #masterContainer { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+
+        /* ক্রপার মডাল ও টুলবার */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 2000; padding: 10px; }
+        .modal-content { background: white; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 95%; max-width: 900px; border-radius: 10px; padding: 20px; }
+        
+        .tool-bar { display: flex; gap: 10px; background: #f1f1f1; padding: 10px; border-radius: 5px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+        .btn-tool { background: #34495e; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+        .img-container { height: 400px; background: #000; overflow: hidden; }
+
+        .card-item { position: relative; }
+        .btn-mini-del { position: absolute; top: -8px; right: -8px; background: #e74c3c; color: white; border: 2px solid white; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; z-index: 99; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        .card-box { border: 1px solid #bdc3c7; border-style: dashed; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #fdfefe; cursor: pointer; }
+        
+        .size-standard { width: 85mm; height: 55mm; } 
+        .size-long { width: 90mm; height: 230mm; } 
+        .size-passport { width: 29mm; height: 38mm; } 
+
+        @media print { .sidebar, .modal, .btn-mini-del { display: none !important; } .main-content { margin-left: 0; padding: 0; } }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="shop-name">স্টার মাইতি মোবাইল</div>
+    <button class="btn-adhar-full" onclick="addItems('long')">🏠 আধার ফুল লেংথ</button>
+    <button class="btn-adhar-pan" onclick="addItems('standard')">💳 আধার / প্যান কার্ড</button>
+    <button class="btn-passport" onclick="addItems('passport')">📷 পাসপোর্ট ফটো সেট</button>
+    <button class="btn-pdf-jpg" onclick="document.getElementById('pdfToJpgInput').click()">🖼️ PDF to JPG</button>
+    <button class="btn-jpg-pdf" onclick="document.getElementById('jpgToPdfInput').click()">📄 JPG to PDF</button>
+    <button class="btn-resize-kb" onclick="openResizerModal()">📉 সাইজ (KB) কমান</button>
+    <button class="btn-print" onclick="window.print()">🖨️ প্রিন্ট করুন (A4)</button>
+
+    <input type="file" id="pdfToJpgInput" style="display:none" accept="application/pdf">
+    <input type="file" id="jpgToPdfInput" style="display:none" accept="image/*" multiple>
+</div>
+
+<div class="main-content">
+    <div class="print-grid"><div id="masterContainer"></div></div>
+</div>
+
+<div id="editorModal" class="modal">
+    <div class="modal-content">
+        <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+            <h3 style="margin:0;">ছবি এডিট করুন</h3>
+            <button onclick="closeEditor()" style="background:red; color:white; border:none; padding:5px 15px; border-radius:4px; cursor:pointer;">✖</button>
+        </div>
+
+        <div class="tool-bar">
+            <button class="btn-tool" onclick="cropper.rotate(-90)">↺ বামে ঘোরান</button>
+            <button class="btn-tool" onclick="cropper.rotate(90)">↻ ডানে ঘোরান</button>
+            <button class="btn-tool" onclick="cropper.zoom(0.1)">➕ জুম ইন</button>
+            <button class="btn-tool" onclick="cropper.zoom(-0.1)">➖ জুম আউট</button>
+            
+            <div style="margin-left:auto; display:flex; gap:10px; align-items:center; font-size:12px;">
+                উজ্জ্বলতা: <input type="range" id="brightness" min="50" max="150" value="100" oninput="applyFilters()">
+                কন্ট্রাস্ট: <input type="range" id="contrast" min="50" max="150" value="100" oninput="applyFilters()">
+            </div>
+        </div>
+
+        <div class="img-container"><img id="imageToCrop"></div>
+        
+        <div id="passportOptions" style="display:none; text-align:center; margin-top:10px;">
+            কপি সংখ্যা: <select id="photoCopies" style="padding:5px;"><option value="6">৬ কপি</option><option value="12">১২ কপি</option></select>
+        </div>
+        <button class="btn-print" id="saveCropBtn" style="width:100%; margin-top:10px;">✅ পেজে সেট করুন</button>
+    </div>
+</div>
+
+<input type="file" id="fileInput" style="display:none" accept="image/*,application/pdf">
+
+<script>
+    let cropper, activeId, activeRatio;
+
+    function addItems(type) {
+        const container = document.getElementById('masterContainer');
+        const id = Date.now();
+        if(type === 'long') {
+            container.insertAdjacentHTML('beforeend', createBoxHtml(id+'-f', 'size-long'));
+            container.insertAdjacentHTML('beforeend', createBoxHtml(id+'-b', 'size-long'));
+        } else if(type === 'standard') {
+            container.insertAdjacentHTML('beforeend', createBoxHtml(id+'-f', 'size-standard', 85/55));
+            container.insertAdjacentHTML('beforeend', createBoxHtml(id+'-b', 'size-standard', 85/55));
+        } else {
+            container.insertAdjacentHTML('beforeend', createBoxHtml(id+'-p', 'size-passport', 29/38));
+        }
+    }
+
+    function createBoxHtml(id, sizeClass, ratio = 0) {
+        return `<div class="card-item" id="item-${id}">
+                    <button class="btn-mini-del" onclick="this.parentElement.remove()">&times;</button>
+                    <div class="card-box ${sizeClass}" id="box-${id}" onclick="openCrop('${id}', ${ratio})">
+                        <span style="font-size:10px; color:#3498db;">+ ফাইল নিন</span>
+                    </div>
+                </div>`;
+    }
+
+    function openCrop(id, ratio) {
+        activeId = id; activeRatio = ratio === 0 ? NaN : ratio;
+        document.getElementById('passportOptions').style.display = id.includes('-p') ? 'block' : 'none';
+        document.getElementById('fileInput').click();
+    }
+
+    document.getElementById('fileInput').onchange = function(e) {
+        const file = e.target.files[0]; if(!file) return;
+        document.getElementById('editorModal').style.display = 'block';
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = document.getElementById('imageToCrop');
+            img.src = ev.target.result;
+            if(cropper) cropper.destroy();
+            cropper = new Cropper(img, { 
+                aspectRatio: activeRatio, 
+                viewMode: 1,
+                dragMode: 'move',
+                autoCropArea: 1
+            });
+        };
+        reader.readAsDataURL(file);
+    };
+
+    function applyFilters() {
+        const b = document.getElementById('brightness').value;
+        const c = document.getElementById('contrast').value;
+        const cropperImg = document.querySelector('.cropper-view-box img');
+        if(cropperImg) cropperImg.style.filter = `brightness(${b}%) contrast(${c}%)`;
+    }
+
+    document.getElementById('saveCropBtn').onclick = function() {
+        const canvas = cropper.getCroppedCanvas({ width: 1000 });
+        const finalCanvas = document.createElement('canvas');
+        finalCanvas.width = canvas.width; finalCanvas.height = canvas.height;
+        const ctx = finalCanvas.getContext('2d');
+        ctx.filter = `brightness(${document.getElementById('brightness').value}%) contrast(${document.getElementById('contrast').value}%)`;
+        ctx.drawImage(canvas, 0, 0);
+        
+        const imageData = finalCanvas.toDataURL('image/jpeg', 0.95);
+        if(activeId.includes('-p')) {
+            const copies = document.getElementById('photoCopies').value;
+            document.getElementById(`item-${activeId}`).remove();
+            for(let i=0; i<copies; i++) {
+                document.getElementById('masterContainer').insertAdjacentHTML('beforeend', `<div class="card-item"><button class="btn-mini-del" onclick="this.parentElement.remove()">&times;</button><div class="card-box size-passport"><img src="${imageData}" style="width:100%;height:100%"></div></div>`);
+            }
+        } else { document.getElementById(`box-${activeId}`).innerHTML = `<img src="${imageData}" style="width:100%;height:100%">`; }
+        closeEditor();
+    };
+
+    function closeEditor() { 
+        document.getElementById('editorModal').style.display = 'none';
+        document.getElementById('brightness').value = 100;
+        document.getElementById('contrast').value = 100;
+    }
+</script>
+</body>
+</html>
